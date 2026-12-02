@@ -24,6 +24,58 @@ function run(names, args = {}) {
   return runNodes(names.map((name) => ({ name })), args).map((node) => node.name);
 }
 
+test("filter按原名包含匹配，支持单项、多项、大小写及URL编码", () => {
+  const names = ["香港测试01", "美国备用家宽", "**【1x】中转|美国AT&T静态第3车🇺🇸**", "日本GPT", "日本正常"];
+  assert.deepEqual(run(names, { filter: "测试" }), names.slice(1));
+  for (const filter of [" 测试 , 备用 , 第3车 , gpt , , ", encodeURIComponent(" 测试 , 备用 , 第3车 , gpt , , ")]) {
+    assert.deepEqual(run(names, { filter }), ["日本正常"]);
+  }
+});
+
+test("filter空值或未匹配文本不改变现有结果", () => {
+  const names = ["日本hy2", "香港测试01", notices[0]];
+  for (const rename of ["off", "on"]) {
+    const expected = run(names, { rename });
+    for (const filter of [undefined, null, "", " , , ", "不存在的文本"]) {
+      assert.deepEqual(run(names, { rename, filter }), expected);
+    }
+  }
+});
+
+test("filter独立于rename，关闭重命名时保留剩余原名、公告、顺序及连接字段", () => {
+  const nodes = [
+    { name: "日本正常", type: "vless", server: "example.invalid" },
+    { name: "香港测试01", type: "hysteria2" },
+    { name: notices[0], type: "ss" },
+  ];
+  const original = structuredClone(nodes);
+  for (const rename of [undefined, "off"]) {
+    assert.deepEqual(runNodes(nodes, { rename, filter: "测试" }), [nodes[0], nodes[2]]);
+  }
+  assert.deepEqual(nodes, original);
+});
+
+test("filter去除当前机场前缀后匹配，不匹配后来生成的名称", () => {
+  const names = ["[测试机场] 日本正常", "[测试机场] 香港测试01"];
+  assert.deepEqual(run(names, { name: "测试机场", filter: "测试" }), ["[测试机场] 日本正常"]);
+  assert.deepEqual(run(["JP01"], { rename: "on", name: "机场A", filter: "日本" }), ["[机场A] 🇯🇵 日本"]);
+});
+
+test("filter将正则符号和加号视为普通文本，仅逗号分隔", () => {
+  for (const filter of ["*", "[", ".", "测试+备用"]) {
+    const names = [`日本${filter}01`, "香港正常"];
+    assert.deepEqual(run(names, { filter }), ["香港正常"]);
+  }
+  assert.deepEqual(run(["日本测试", "香港备用"], { filter: "测试+备用" }), ["日本测试", "香港备用"]);
+});
+
+test("filter在重命名和分组编号前生效，剩余节点连续编号且单例省号", () => {
+  const names = ["日本01", "日本02测试", "日本03", "日本04测试"];
+  assert.deepEqual(run(names, { rename: "on", filter: "测试" }), ["🇯🇵 日本 01", "🇯🇵 日本 02"]);
+  assert.deepEqual(run(names, { rename: "on", filter: "测试,日本03" }), ["🇯🇵 日本"]);
+  assert.deepEqual(run(["日本测试", notices[0]], { rename: "on", filter: "测试" }), []);
+});
+
 // 验收输出契约：类型分组不能被打断；一条无序号，多条从01连续编号。
 function assertGroups(names) {
   const groups = names.map((name) => {

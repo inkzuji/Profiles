@@ -1,6 +1,7 @@
 /**
  * Sub-Store 节点名称整理脚本。
- * 参数示例：#name=机场名&rename=on&hide=type（name、hide 支持 URL 编码）。
+ * 参数示例：#name=机场名&rename=on&hide=type&filter=测试,备用（name、hide、filter 支持 URL 编码）。
+ * filter 独立生效：去除当前机场前缀后，原名包含任意过滤文本即丢弃；逗号分隔、忽略大小写及空项，不支持正则。
  * hide 支持逗号或 + 分隔多个值：type 隐藏类型、protocol 隐藏协议、multiplier 隐藏倍率、business 隐藏全部业务标签；
  * 也可指定显示标签的完整内容，如 hide=动态家宽,hy2,3x（忽略大小写，可带方括号）。
  * hide 仅在 rename 开启且地区已识别时生效，只影响名称；隐藏字段也不参与排序。
@@ -14,7 +15,7 @@
  * 未标注倍率按 1 倍参与排序，未标协议在前。隐藏类型不参与分组。
  * 每个地区的每种节点类型分别从 01 连续编号，不因协议、业务标签或倍率不同重置；
  * 单组仅一个节点时省略序号，重复执行保持稳定。业务标签可用 hide=IPLC,GPT 等精确隐藏。
- * 开启时过滤明确公告，未知地区保留原名置后；关闭时保留全部原名和原顺序。
+ * 开启时过滤明确公告，未知地区保留原名置后；关闭时保留自定义过滤后的原名和原顺序。
  * 仅修改名称及列表顺序，不修改协议或其他连接字段。旧版其余参数不再生效。
  */
 const args = typeof $arguments === "undefined" ? {} : $arguments;
@@ -27,6 +28,9 @@ const rawHide = args.hide == null ? "" : String(args.hide);
 const hiddenTags = new Set((/%[0-9a-f]{2}/i.test(rawHide) ? decodeURIComponent(rawHide) : rawHide)
   .split(/[,+]/).map((value) => value.trim().replace(/^\[([\s\S]*)\]$/, "$1").trim().toLowerCase())
   .filter(Boolean));
+const rawFilter = args.filter == null ? "" : String(args.filter);
+const filterTexts = (/%[0-9a-f]{2}/i.test(rawFilter) ? decodeURIComponent(rawFilter) : rawFilter)
+  .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
 
 // 每一行绑定代码、中文名称和英文名称，避免平行数组索引错位。
 const regions = [
@@ -301,7 +305,7 @@ function operator(proxies) {
       while (original.startsWith(prefix)) original = original.slice(prefix.length).trimStart();
     }
     return { proxy, original, position };
-  });
+  }).filter(({ original }) => !filterTexts.some((text) => original.toLowerCase().includes(text)));
   if (!rename) {
     return entries.map(({ proxy, original }) => ({
       ...proxy, name: prefix ? `${prefix} ${original}` : original,
