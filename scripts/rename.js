@@ -8,8 +8,7 @@
  * rename 默认关闭；true、"true"、"on" 开启整套固定规则：
  *   [机场名] 地区Emoji 中文地区 [节点类型] [协议] [业务标签...] [倍率] 序号
  * 台湾固定显示 🇨🇳；hysteria2 显示 hy2；1 倍和未知倍率均不显示。
- * 家宽标签省略 hinet、seednet，仅保留家宽及动态/静态属性；AT&T 标识保留。
- * 明确带“第四”的 AT&T 静态节点保留为 [第四-AT&T静态]，独立分组编号。
+ * 家宽标签省略 hinet、seednet，仅保留家宽及动态/静态属性；AT&T 静态简化为 [静态]。
  * 地区顺序 HK MO TW JP KR SG US GB，其余按代码；地区内按显示的节点类型分组，
  * 未标类型在前，其余类型按自然文本排序；同类型内按倍率升序、协议、原名自然顺序排列。
  * 未标注倍率按 1 倍参与排序，未标协议在前。隐藏类型不参与分组。
@@ -337,12 +336,13 @@ function operator(proxies) {
       : protocols[original.match(protocolPattern)?.[1].toLowerCase()] || "";
     const protocol = hiddenTags.has("protocol") || hiddenTags.has(detectedProtocol.toLowerCase()) ? "" : detectedProtocol;
 
-    // hinet、seednet 统一归入家宽类型，AT&T 仍与动态/静态属性组合。
+    // AT&T 静态省略供应商名，同时识别规范标签以保持重复执行稳定。
     const attribute = /动态|動態/.test(original) ? "动态" : /静态|靜態/.test(original) ? "静态" : "";
-    const provider = /at\s*&\s*t/i.test(original)
-      ? `${attribute === "静态" && /第四/.test(original) ? "第四-" : ""}AT&T` : "";
+    const provider = /at\s*&\s*t/i.test(original) ? "AT&T" : "";
     const residential = /家宽|家寬/.test(original);
-    const detectedNodeType = provider || residential ? `${provider}${attribute}${residential ? "家宽" : ""}` : "";
+    const detectedNodeType = (provider && attribute === "静态") || /\[静态\]/.test(original)
+      ? `静态${residential ? "家宽" : ""}`
+      : provider || residential ? `${provider}${attribute}${residential ? "家宽" : ""}` : "";
     const nodeType = hiddenTags.has("type") || hiddenTags.has(detectedNodeType.toLowerCase()) ? "" : detectedNodeType;
     const multiplierMatch = original.match(/(?:倍率\s*[:：=]?\s*|(?:^|[^a-z0-9])(?:x|×)\s*)(\d+(?:\.\d+)?)|(?:^|[^a-z0-9.])(\d+(?:\.\d+)?)\s*(?:倍|[x×])(?=$|[^a-z0-9.])/i);
     const superscript = original.match(/ˣ([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/);

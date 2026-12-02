@@ -30,7 +30,7 @@ function assertGroups(names) {
     assert.match(name, /^(?:\[[^\]]+\] )?[🇦-🇿]{2} [\u4e00-\u9fff]+(?: \[[^\]]+\])*(?: \d{2,})?$/u);
     const region = name.match(/[🇦-🇿]{2} ([\u4e00-\u9fff]+)/u)[1];
     const tags = Array.from(name.matchAll(/\[([^\]]+)\]/g), (match) => match[1]);
-    const nodeType = tags.find((tag) => /家宽|AT&T|hinet|seednet/i.test(tag)) || "";
+    const nodeType = tags.find((tag) => /家宽|AT&T|hinet|seednet|静态/i.test(tag)) || "";
     return `${region}|${nodeType}`;
   });
   const totals = new Map();
@@ -70,8 +70,8 @@ test("机场名前缀支持编码、已有括号和重复执行", () => {
 
 test("启用格式正确，单节点组省略01，台湾仍用中国旗帜", () => {
   for (const rename of [true, "true", "on"]) {
-    assert.deepEqual(run(["【第四】美国AT&T静态vless【6x】"], { rename, name: "机场A" }), [
-      "[机场A] 🇺🇸 美国 [第四-AT&T静态] [vless] [6x]",
+    assert.deepEqual(run(["【车】美国AT&T静态vless【6x】"], { rename, name: "机场A" }), [
+      "[机场A] 🇺🇸 美国 [静态] [vless] [6x]",
     ]);
   }
   assert.deepEqual(run(["日本高速01", "台湾hy2家宽"], { rename: "on" }), ["🇨🇳 台湾 [家宽] [hy2]", "🇯🇵 日本"]);
@@ -93,15 +93,15 @@ test("出口优先、地区文字优先于错误旗帜，恢复简写不误识�
     ["HK>休斯顿🇺🇸01【1X】", "🇺🇸 美国"], ["🇨🇳台湾高速01|BGP|流媒体", "🇨🇳 台湾"],
     ["[01]台湾hinet家宽🇨🇳hy2", "🇨🇳 台湾 [家宽] [hy2]"], ["nl nat落地", "🇳🇱 荷兰"],
     ["hinet家宽", "hinet家宽"], ["印度尼西亚01", "🇮🇩 印度尼西亚"],
-    ["🇺🇸AT&T静态vless", "🇺🇸 美国 [AT&T静态] [vless]"], ["🇯🇵高速10GB", "🇯🇵 日本"],
+    ["🇺🇸AT&T静态vless", "🇺🇸 美国 [静态] [vless]"], ["🇯🇵高速10GB", "🇯🇵 日本"],
     ["🇯🇵vless01", "🇯🇵 日本 [vless]"],
   ]) assert.deepEqual(run([name], { rename: "on" }), [expected], name);
 });
 
 test("协议优先读实际字段并统一别名，连接类型不随隐藏而改变", () => {
   const node = { name: "美国AT&T静态vless", type: "hysteria2", server: "example.invalid" };
-  assert.deepEqual(runNodes([node], { rename: "on" }), [{ ...node, name: "🇺🇸 美国 [AT&T静态] [hy2]" }]);
-  assert.deepEqual(runNodes([node], { rename: "on", hide: "protocol" }), [{ ...node, name: "🇺🇸 美国 [AT&T静态]" }]);
+  assert.deepEqual(runNodes([node], { rename: "on" }), [{ ...node, name: "🇺🇸 美国 [静态] [hy2]" }]);
+  assert.deepEqual(runNodes([node], { rename: "on", hide: "protocol" }), [{ ...node, name: "🇺🇸 美国 [静态]" }]);
   for (const protocol of ["hy2", "hysteria2", "HYSTERIA2"]) {
     assert.deepEqual(run([`日本${protocol}`], { rename: "on" }), ["🇯🇵 日本 [hy2]"]);
   }
@@ -112,7 +112,7 @@ test("完整家宽属性保留且不重复生成家宽标签", () => {
     ["台湾hinet动态家宽01hy2", "🇨🇳 台湾 [动态家宽] [hy2]"],
     ["台湾hinet静态家宽01", "🇨🇳 台湾 [静态家宽]"],
     ["美国家宽01", "🇺🇸 美国 [家宽]"], ["美国动态家宽01", "🇺🇸 美国 [动态家宽]"],
-    ["美国静态家宽01", "🇺🇸 美国 [静态家宽]"], ["美国AT&T静态vless", "🇺🇸 美国 [AT&T静态] [vless]"],
+    ["美国静态家宽01", "🇺🇸 美国 [静态家宽]"], ["美国AT&T静态vless", "🇺🇸 美国 [静态] [vless]"],
   ]) assert.deepEqual(run([name], { rename: "on" }), [expected], name);
 });
 
@@ -383,38 +383,47 @@ test("hinet与seednet合并到同一家宽类型，按倍率排序并连续编�
   ]);
 });
 
-test("去除家宽供应商后保留属性和AT&T，关闭rename时原名不变", () => {
+test("去除家宽供应商并简化AT&T静态标签后保留属性，关闭rename时原名不变", () => {
   for (const [name, expected] of [
     ["台湾seednet家宽", "🇨🇳 台湾 [家宽]"],
     ["台湾seednet静态家宽", "🇨🇳 台湾 [静态家宽]"],
     ["台湾HINET动态家宽", "🇨🇳 台湾 [动态家宽]"],
-    ["美国AT&T静态hy2", "🇺🇸 美国 [AT&T静态] [hy2]"],
+    ["美国AT&T静态hy2", "🇺🇸 美国 [静态] [hy2]"],
   ]) {
     assert.deepEqual(run([name], { rename: "on" }), [expected]);
     assert.deepEqual(run([name], { rename: "off" }), [name]);
   }
 });
 
-test("明确第四的AT&T静态标签保留，并按独立类型连续编号", () => {
-  const names = ["【第四】美国AT&T静态vless", "【第四】美国AT&T静态hy2", "美国AT&T静态hy2"];
+test("带车与不带车的AT&T静态合并分组并连续编号", () => {
+  const names = ["【车】美国AT&T静态vless", "【车】美国AT&T静态hy2", "美国AT&T静态hy2"];
   const args = { rename: "on", name: "机场A" };
   const result = run(names, args);
-  assert.ok(result.includes("[机场A] 🇺🇸 美国 [AT&T静态] [hy2]"));
-  assert.deepEqual(result.filter((name) => name.includes("[第四-AT&T静态]")), [
-    "[机场A] 🇺🇸 美国 [第四-AT&T静态] [hy2] 01",
-    "[机场A] 🇺🇸 美国 [第四-AT&T静态] [vless] 02",
+  assert.deepEqual(result, [
+    "[机场A] 🇺🇸 美国 [静态] [hy2] 01",
+    "[机场A] 🇺🇸 美国 [静态] [hy2] 02",
+    "[机场A] 🇺🇸 美国 [静态] [vless] 03",
   ]);
   assert.deepEqual(run(result, args), result);
-  assert.deepEqual(run(names, { ...args, hide: "第四-AT&T静态" }).filter((name) => !name.includes("[AT&T静态]")), [
-    "[机场A] 🇺🇸 美国 [hy2] 01", "[机场A] 🇺🇸 美国 [vless] 02",
+  assert.deepEqual(run(names, { ...args, hide: "静态" }), [
+    "[机场A] 🇺🇸 美国 [hy2] 01", "[机场A] 🇺🇸 美国 [hy2] 02", "[机场A] 🇺🇸 美国 [vless] 03",
   ]);
   assert.deepEqual(run(names, { rename: "off" }), names);
 });
 
-test("第四只特殊处理AT&T静态，其他类型保持既有规则", () => {
+test("车和第四不生成特殊标签，其他类型保持既有规则", () => {
   for (const [name, expected] of [
-    ["【第四】日本动态家宽hy2", "🇯🇵 日本 [动态家宽] [hy2]"],
-    ["【第四】美国AT&T动态家宽hy2", "🇺🇸 美国 [AT&T动态家宽] [hy2]"],
-    ["美国AT&T静态四", "🇺🇸 美国 [AT&T静态]"],
+    ["【车】日本动态家宽hy2", "🇯🇵 日本 [动态家宽] [hy2]"],
+    ["【车】美国AT&T动态家宽hy2", "🇺🇸 美国 [AT&T动态家宽] [hy2]"],
+    ["美国AT&T静态四", "🇺🇸 美国 [静态]"],
+    ["【第四】美国AT&T静态", "🇺🇸 美国 [静态]"],
   ]) assert.deepEqual(run([name], { rename: "on" }), [expected]);
+});
+
+test("第3车AT&T静态只保留静态标签，1倍和单例序号省略", () => {
+  const names = ["**【1x】中转|美国AT&T静态第3车🇺🇸**"];
+  const args = { rename: "on" };
+  const result = run(names, args);
+  assert.deepEqual(result, ["🇺🇸 美国 [静态]"]);
+  assert.deepEqual(run(result, args), result);
 });
